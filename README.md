@@ -20,7 +20,7 @@ Huey Remote keeps itself up to date.
 ## What it does
 
 - **Switch to this PC** from the tray, or pick any input by name.
-- **Wake the TV** when your PC starts or wakes, and **turn it off** when the PC sleeps or shuts down.
+- **Power on the TV** when your PC starts or wakes, and **power it off** when the PC sleeps or shuts down.
 - **Leaves other devices alone**: if someone's watching the Apple TV, your PC won't take over or switch it off.
 - Light sync mode and brightness, and a fix for a lost picture on Windows.
 - Finds the Sync Box on your network and pairs with a press of its button.

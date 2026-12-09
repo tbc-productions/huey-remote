@@ -12,7 +12,7 @@ use serde_json::{json, Map, Value};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Sleep {
-    /// Not paired, or "Turn TV off" is off.
+    /// Not paired, or "Power off TV" is off.
     Nothing,
     TvOff,
     /// Another input is on screen (named): leave the TV on.
@@ -21,7 +21,7 @@ pub enum Sleep {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Wake {
-    /// Not paired, or neither "Switch to this PC" nor "Turn TV on" is on.
+    /// Not paired, or neither "Switch to this PC" nor "Power on TV" is on.
     Nothing,
     /// The body for `PUT /execution`.
     Send(Value),
@@ -45,7 +45,7 @@ pub fn sleep(s: &Settings, status: Option<&BoxStatus>) -> Sleep {
 }
 
 /// Whether the box's state is worth asking for before deciding at wake.
-/// Turning the TV on needs it too: waking from powersave takes a different command.
+/// Powering on the TV needs it too: waking from powersave takes a different command.
 pub fn wake_needs_status(s: &Settings) -> bool {
     wake(s, None) != Wake::Nothing && (s.respect_other_inputs || s.tv_on_at_power_on)
 }
