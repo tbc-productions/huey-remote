@@ -639,22 +639,23 @@ select.field option { background: var(--window); color: var(--text); }
   margin-left: -11px;
   border-radius: 2px;
   background: #ffffff59;
-  animation: led 1.4s ease-in-out infinite;
+  animation: led 3.2s ease-in-out infinite;
+}
+/* The button on the front: held down for ~3 s, then the LED blinks green. */
+.box-button {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: linear-gradient(#5a5a5a, #2c2c2c);
+  box-shadow: 0 0 0 1.5px #ffffff2e;
+  animation: hold 3.2s ease-in-out infinite;
 }
 .pair.success .box-led { background: #6ccb5f; animation: none; box-shadow: 0 0 10px #6ccb5f; }
-.finger {
-  position: absolute;
-  left: 50%;
-  top: 46px;
-  width: 18px;
-  height: 26px;
-  margin-left: -9px;
-  border-radius: 9px 9px 7px 7px;
-  background: var(--accent);
-  opacity: 0.85;
-  animation: press 1.4s ease-in-out infinite;
-}
-.pair.success .finger { display: none; }
+.pair.success .box-button { animation: none; }
 
 /* ---------------------------------------------------------------- toast */
 
@@ -681,8 +682,17 @@ select.field option { background: var(--window); color: var(--text); }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes pulse { 50% { opacity: 0.45; } }
-@keyframes led { 50% { background: #ffffffd9; box-shadow: 0 0 8px #ffffffa6; } }
-@keyframes press { 50% { transform: translateY(-10px); } }
+@keyframes led {
+  0%, 8% { background: #ffffff59; box-shadow: none; }
+  20%, 40%, 60% { background: #ffffffd9; box-shadow: 0 0 8px #ffffffa6; }
+  30%, 50% { background: #ffffff59; box-shadow: none; }
+  70%, 76%, 82% { background: #6ccb5f; box-shadow: 0 0 10px #6ccb5f; }
+  73%, 79%, 90%, 100% { background: #ffffff59; box-shadow: none; }
+}
+@keyframes hold {
+  0%, 6%, 88%, 100% { transform: none; box-shadow: 0 0 0 1.5px #ffffff2e; }
+  10%, 84% { transform: scale(0.82); box-shadow: 0 0 0 1.5px var(--accent), 0 0 8px var(--accent); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
