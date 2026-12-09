@@ -71,8 +71,6 @@
   "tv.searching": "Searching for TVs…",
   "tv.noneFound": "No TV found. Check it's on and on the same network as this computer. Sony, LG, Samsung and Roku TVs are supported.",
   "tv.connect": "Connect",
-  "tv.untested": "Untested",
-  "tv.untestedHint": "Support for this brand hasn't been tried on a real TV yet.",
   "tv.sonyTitle": "Enter the TV's pre-shared key",
   "tv.sonyText": "On the TV, open Settings › Network & Internet › Home network › IP control. Set Authentication to “Normal and Pre-Shared Key”, choose a Pre-Shared Key and enter it below. To power the TV on as well, turn on Remote start.",
   "tv.keyLabel": "Pre-Shared Key",

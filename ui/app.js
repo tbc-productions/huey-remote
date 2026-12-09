@@ -372,7 +372,6 @@ function renderTv() {
   if (!tv) return;
   $("#tv-name").textContent = tv.name;
   $("#tv-meta").textContent = [brandName(tv.brand), tv.model, tv.host].filter(Boolean).join(" · ");
-  $("#tv-untested-chip").hidden = tv.tested;
   const el = $("#tv-state");
   el.className = "tv-state" + (tvState ? " " + tvState : "");
   el.textContent =
@@ -431,7 +430,6 @@ function renderTvFound() {
           <strong>${esc(f.name)}</strong>
           <span>${esc([brandName(f.brand), f.model, f.host].filter(Boolean).join(" · "))}</span>
         </span>
-        ${f.tested ? "" : `<span class="chip muted" title="${esc(t("tv.untestedHint"))}">${esc(t("tv.untested"))}</span>`}
         <button class="btn accent small" data-i="${i}" type="button">${esc(t("tv.connect"))}</button>
       </li>`
     )

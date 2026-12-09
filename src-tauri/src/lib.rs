@@ -105,7 +105,6 @@ struct TvView {
     name: String,
     model: String,
     host: String,
-    tested: bool,
 }
 
 fn view(app: &AppHandle, s: &Settings) -> SettingsView {
@@ -134,7 +133,6 @@ fn view(app: &AppHandle, s: &Settings) -> SettingsView {
             name: t.name.clone(),
             model: t.model.clone(),
             host: t.host.clone(),
-            tested: t.brand.tested(),
         }),
     }
 }

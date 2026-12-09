@@ -669,8 +669,6 @@ select.field option { background: var(--window); color: var(--text); }
 .tv-intro { margin: 4px 0 12px; }
 .setting .tv-icon { width: 20px; height: 20px; flex: none; color: var(--text-muted); }
 .setting-text.grow { flex: 1; }
-.chip.muted { margin-left: 8px; background: var(--control); color: var(--text-muted); border: 1px solid var(--control-stroke); }
-.found .chip.muted { margin-left: 0; }
 .tv-state::before {
   content: "";
   display: inline-block;

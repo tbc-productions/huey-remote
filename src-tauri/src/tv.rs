@@ -3,9 +3,9 @@
 //!
 //! Finds TVs with SSDP, then talks each brand's own protocol:
 //! - Sony Bravia: REST with a pre-shared key set on the TV (tested on an XR-55X90J).
-//! - LG webOS: WebSocket; the TV asks to allow the app once. Untested.
-//! - Samsung Tizen: WebSocket; the TV asks to allow the app once. Untested.
-//! - Roku TV: ECP keypresses, no pairing. Untested.
+//! - LG webOS: WebSocket; the TV asks to allow the app once. Untested (see README).
+//! - Samsung Tizen: WebSocket; the TV asks to allow the app once. Untested (see README).
+//! - Roku TV: ECP keypresses, no pairing. Untested (see README).
 //!
 //! TVs that drop off the network in standby are woken with Wake-on-LAN.
 
@@ -25,13 +25,6 @@ pub enum Brand {
     Lg,
     Samsung,
     Roku,
-}
-
-impl Brand {
-    /// Brands nobody has tried against a real TV yet.
-    pub fn tested(self) -> bool {
-        matches!(self, Brand::Sony)
-    }
 }
 
 /// A TV Huey Remote has been connected to.
@@ -59,8 +52,6 @@ pub struct FoundTv {
     pub host: String,
     pub name: String,
     pub model: String,
-    #[serde(default)]
-    pub tested: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -181,7 +172,6 @@ async fn describe(client: &reqwest::Client, brand: Brand, host: &str, location: 
         host: host.to_string(),
         name: if name.is_empty() { default_name(brand) } else { name },
         model,
-        tested: brand.tested(),
     }
 }
 
@@ -672,11 +662,5 @@ mod tests {
         assert_eq!(parse_mac("04-5d-4b-0a-12-ff"), Some([0x04, 0x5d, 0x4b, 0x0a, 0x12, 0xff]));
         assert_eq!(parse_mac("04:5d:4b"), None);
         assert_eq!(parse_mac("zz:5d:4b:0a:12:ff"), None);
-    }
-
-    #[test]
-    fn only_sony_is_marked_tested() {
-        assert!(Brand::Sony.tested());
-        assert!(!Brand::Lg.tested() && !Brand::Samsung.tested() && !Brand::Roku.tested());
     }
 }

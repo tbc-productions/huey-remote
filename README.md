@@ -25,7 +25,22 @@ Huey Remote keeps itself up to date.
 - Light sync mode and brightness, and a fix for a lost picture on Windows.
 - Finds the Sync Box on your network and pairs with a press of its button.
 
-TV power goes through HDMI-CEC, so turn CEC on for your TV and in the Hue Sync app.
+- **Controls the TV over the network** from its own TV tab, because the Sync Box can't send the TV to standby.
+
+### TVs
+
+Huey Remote finds TVs on your network and connects to them in the TV tab:
+
+| Brand | Connecting | Status |
+| --- | --- | --- |
+| Sony Bravia | Set a Pre-Shared Key under Settings › Network & Internet › Home network › IP control, and turn on Remote start | Tested (XR-55X90J) |
+| LG webOS | Accept the prompt on the TV | Untested |
+| Samsung Tizen | Accept the prompt on the TV | Untested |
+| Roku TV | Nothing; turn on Control by mobile apps if it refuses | Untested |
+
+"Untested" means the brand's protocol is implemented but nobody has tried it on a real TV yet. Reports welcome.
+
+Without a TV connected, only the Sync Box is turned on and off; the TV follows it through HDMI-CEC if at all, so turn CEC on for your TV and in the Hue Sync app.
 
 ## Build
 
