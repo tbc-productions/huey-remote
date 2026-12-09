@@ -48,14 +48,23 @@ jobs:
             echo "::error::The tag $TAG doesn't match the version in src-tauri/tauri.conf.json ($VERSION). Tag v$VERSION, or change the version first."
             exit 1
           fi
-          PRERELEASE=""
-          case "$VERSION" in *-*) PRERELEASE="--prerelease" ;; esac
+          PRERELEASE=false
+          case "$VERSION" in *-*) PRERELEASE=true ;; esac
           # Run again for the same tag, the release is reused.
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --draft $PRERELEASE --verify-tag \
-              --title "Huey Remote $VERSION" --notes-file packaging/release-body.md
+          ID="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .id" | head -n 1)"
+          if [ -z "$ID" ]; then
+            # Take the id from the reply: a release just made can be missing
+            # from the list for a few seconds.
+            ID="$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" \
+              -f tag_name="$TAG" -f name="Huey Remote $VERSION" \
+              -F draft=true -F prerelease=$PRERELEASE \
+              -F body=@packaging/release-body.md --jq .id)"
           fi
-          echo "release_id=$(gh api "repos/${GITHUB_REPOSITORY}/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .id")" >> "$GITHUB_OUTPUT"
+          if [ -z "$ID" ]; then
+            echo "::error::Couldn't make or find the release for $TAG."
+            exit 1
+          fi
+          echo "release_id=$ID" >> "$GITHUB_OUTPUT"
 
   build:
     needs: release
