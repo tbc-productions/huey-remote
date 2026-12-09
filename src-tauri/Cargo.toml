@@ -1,6 +1,6 @@
 [package]
 name = "huey-remote"
-version = "0.1.0"
+version = "0.1.1"
 description = "Switch your Hue Play HDMI Sync Box to this computer"
 edition = "2021"
 
