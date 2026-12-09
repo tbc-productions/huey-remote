@@ -620,41 +620,42 @@ select.field option { background: var(--window); color: var(--text); }
 .pair.success .progress > div { background: var(--success); }
 
 .box-illustration { position: relative; width: 140px; height: 76px; margin: 4px 0; }
+/* The Sync Box from the front: a long, low box with a dot LED and a pill
+   button at the right. The button is held, then the LED blinks green. */
 .box-body {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  top: 22px;
-  height: 34px;
-  border-radius: 8px;
-  background: linear-gradient(#3a3a3a, #1d1d1d);
-  box-shadow: 0 6px 14px #0000003d, inset 0 1px 0 #ffffff1f;
+  left: 6px;
+  right: 6px;
+  top: 30px;
+  height: 18px;
+  border-radius: 3px 3px 5px 5px;
+  background: linear-gradient(#2b2b2b, #161616);
+  box-shadow: 0 -4px 0 -1px #3a3a3a, 0 8px 14px #0000004d, inset 0 1px 0 #ffffff14;
 }
 .box-led {
   position: absolute;
-  left: 50%;
-  bottom: 7px;
-  width: 22px;
+  right: 30px;
+  top: 50%;
+  width: 3px;
   height: 3px;
-  margin-left: -11px;
-  border-radius: 2px;
+  margin-top: -1.5px;
+  border-radius: 50%;
   background: #ffffff59;
   animation: led 3.2s ease-in-out infinite;
 }
-/* The button on the front: held down for ~3 s, then the LED blinks green. */
 .box-button {
   position: absolute;
-  right: 14px;
+  right: 9px;
   top: 50%;
-  width: 10px;
-  height: 10px;
-  margin-top: -5px;
-  border-radius: 50%;
-  background: linear-gradient(#5a5a5a, #2c2c2c);
-  box-shadow: 0 0 0 1.5px #ffffff2e;
+  width: 14px;
+  height: 8px;
+  margin-top: -4px;
+  border-radius: 4px;
+  background: #0c0c0c;
+  box-shadow: inset 0 1px 1px #000, 0 0 0 1px #ffffff1f;
   animation: hold 3.2s ease-in-out infinite;
 }
-.pair.success .box-led { background: #6ccb5f; animation: none; box-shadow: 0 0 10px #6ccb5f; }
+.pair.success .box-led { background: #6ccb5f; animation: none; box-shadow: 0 0 6px #6ccb5f; }
 .pair.success .box-button { animation: none; }
 
 /* ---------------------------------------------------------------- toast */
@@ -684,14 +685,14 @@ select.field option { background: var(--window); color: var(--text); }
 @keyframes pulse { 50% { opacity: 0.45; } }
 @keyframes led {
   0%, 8% { background: #ffffff59; box-shadow: none; }
-  20%, 40%, 60% { background: #ffffffd9; box-shadow: 0 0 8px #ffffffa6; }
+  20%, 40%, 60% { background: #fff; box-shadow: 0 0 6px #ffffffb3; }
   30%, 50% { background: #ffffff59; box-shadow: none; }
-  70%, 76%, 82% { background: #6ccb5f; box-shadow: 0 0 10px #6ccb5f; }
+  70%, 76%, 82% { background: #6ccb5f; box-shadow: 0 0 6px #6ccb5f; }
   73%, 79%, 90%, 100% { background: #ffffff59; box-shadow: none; }
 }
 @keyframes hold {
-  0%, 6%, 88%, 100% { transform: none; box-shadow: 0 0 0 1.5px #ffffff2e; }
-  10%, 84% { transform: scale(0.82); box-shadow: 0 0 0 1.5px var(--accent), 0 0 8px var(--accent); }
+  0%, 6%, 88%, 100% { transform: none; box-shadow: inset 0 1px 1px #000, 0 0 0 1px #ffffff1f; }
+  10%, 84% { transform: scale(0.88); box-shadow: inset 0 1px 2px #000, 0 0 0 1px var(--accent), 0 0 6px var(--accent); }
 }
 
 @media (prefers-reduced-motion: reduce) {
