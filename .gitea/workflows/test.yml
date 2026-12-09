@@ -1,0 +1,63 @@
+name: Test
+
+# Runs the unit tests on every push to main and every pull request:
+# - the wake/sleep decisions for every combination of settings and TV state
+#   (src-tauri/src/automation.rs),
+# - reading the Sync Box's replies (src-tauri/tests/fixtures),
+# - the text catalogue agreeing with the code (src-tauri/src/i18n.rs).
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'install.*']
+  pull_request:
+    paths-ignore: ['**.md', 'install.*']
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container:
+      image: node:lts-trixie
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+
+      - name: Install Rust and the system libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          apt-get update -q
+          # tauri links against these even for the unit tests.
+          apt-get install -yq --no-install-recommends build-essential ca-certificates curl \
+            pkg-config libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          export PATH="$HOME/.cargo/bin:$PATH"
+          rustup toolchain install
+          dirname "$(rustup which cargo)" >> "$GITHUB_PATH"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Restore the build cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: test-${{ hashFiles('src-tauri/Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            test-
+
+      - name: Test
+        shell: bash
+        working-directory: src-tauri
+        run: cargo test --lib

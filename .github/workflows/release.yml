@@ -1,0 +1,128 @@
+name: Release
+
+# Builds Huey Remote for Windows, macOS (universal) and Linux.
+#
+# Push a tag v<version> (the version in src-tauri/tauri.conf.json, such as
+# v0.2.0) to release: this makes a draft release, uploads every platform's
+# installers, their update signatures and latest.json (what the app's
+# auto-update reads), and publishes the release once all three have built.
+# A version with a pre-release part (1.1.0-beta.1) is marked as a pre-release,
+# which neither the app's updater nor the install scripts pick up.
+#
+# Run workflow builds everything without releasing it.
+#
+# Needs the repository secret TAURI_SIGNING_PRIVATE_KEY: the private key the
+# updates are signed with (its public key is in tauri.conf.json). Without the
+# right key, installed copies refuse the update.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.create.outputs.release_id }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Make the draft release
+        id: create
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="$(jq -r .version src-tauri/tauri.conf.json)"
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::The tag $TAG doesn't match the version in src-tauri/tauri.conf.json ($VERSION). Tag v$VERSION, or change the version first."
+            exit 1
+          fi
+          PRERELEASE=""
+          case "$VERSION" in *-*) PRERELEASE="--prerelease" ;; esac
+          # Run again for the same tag, the release is reused.
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft $PRERELEASE --verify-tag \
+              --title "Huey Remote $VERSION" --notes-file packaging/release-body.md
+          fi
+          echo "release_id=$(gh api "repos/${GITHUB_REPOSITORY}/releases" --jq ".[] | select(.tag_name == \"$TAG\") | .id")" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: ''
+          - os: macos-latest
+            # One app for Apple silicon and Intel Macs.
+            args: '--target universal-apple-darwin'
+          # The oldest supported Ubuntu, so the AppImage and .deb run on
+          # older distributions too.
+          - os: ubuntu-22.04
+            args: ''
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev patchelf
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.args }}
+
+      - run: npm ci
+
+      - name: Test
+        if: runner.os == 'Linux'
+        working-directory: src-tauri
+        run: cargo test --lib
+
+      - uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          # The key has no password.
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        with:
+          releaseId: ${{ needs.release.outputs.release_id }}
+          # The updater installs the per-user NSIS setup, like install.ps1.
+          updaterJsonPreferNsis: true
+          # Update signatures and latest.json only in CI, where the key is.
+          args: ${{ matrix.args }} --config src-tauri/tauri.release.conf.json
+          uploadWorkflowArtifacts: ${{ github.ref_type != 'tag' }}
+
+  publish:
+    needs: [release, build]
+    if: needs.release.outputs.release_id != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release edit "${{ github.ref_name }}" --repo "${{ github.repository }}" --draft=false

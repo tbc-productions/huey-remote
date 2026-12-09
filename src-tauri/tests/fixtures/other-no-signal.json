@@ -1,0 +1,63 @@
+{
+  "device": {
+    "name": "Sync Box",
+    "deviceType": "HSB2",
+    "apiLevel": 15
+  },
+  "execution": {
+    "mode": "passthrough",
+    "syncActive": false,
+    "hdmiActive": true,
+    "hdmiSource": "input1",
+    "brightness": 38,
+    "lastSyncMode": "video",
+    "video": {
+      "intensity": "moderate",
+      "backgroundLighting": true
+    },
+    "game": {
+      "intensity": "intense",
+      "backgroundLighting": false
+    },
+    "music": {
+      "intensity": "high",
+      "palette": "melancholicEnergetic"
+    },
+    "preset": null
+  },
+  "hdmi": {
+    "input1": {
+      "name": "Apple TV",
+      "type": "appletv",
+      "status": "plugged",
+      "lastSyncMode": "video"
+    },
+    "input2": {
+      "name": "Nintendo Switch 2",
+      "type": "nintendoswitch",
+      "status": "unplugged",
+      "lastSyncMode": "game"
+    },
+    "input3": {
+      "name": "PC",
+      "type": "desktop",
+      "status": "plugged",
+      "lastSyncMode": "game"
+    },
+    "input4": {
+      "name": "HDMI 4",
+      "type": "generic",
+      "status": "unplugged",
+      "lastSyncMode": "video"
+    },
+    "output": {
+      "name": "HDMI Out",
+      "type": "generic",
+      "status": "linked",
+      "lastSyncMode": "video"
+    },
+    "contentSpecs": "0 x 0 @ 0 - None",
+    "videoSyncSupported": true,
+    "audioSyncSupported": true
+  }
+}

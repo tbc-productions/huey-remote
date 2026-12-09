@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<!-- The GitHub social preview (Settings → General → Social preview), 1280×640.
+     Rendered to social-preview.png with:
+     msedge --headless --hide-scrollbars --window-size=1280,640 --screenshot=social-preview.png social-preview.html -->
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden; }
+  body {
+    font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+    color: #fff;
+    background:
+      radial-gradient(900px 520px at 12% 18%, rgba(255, 138, 42, 0.30), transparent 60%),
+      radial-gradient(820px 560px at 88% 92%, rgba(155, 77, 255, 0.30), transparent 60%),
+      radial-gradient(700px 420px at 70% 10%, rgba(200, 30, 106, 0.25), transparent 60%),
+      #17151c;
+    display: flex;
+    align-items: center;
+    gap: 72px;
+    padding: 0 96px;
+    box-sizing: border-box;
+  }
+  img { width: 300px; height: 300px; flex: none; filter: drop-shadow(0 24px 48px rgba(0, 0, 0, 0.45)); }
+  h1 { margin: 0 0 18px; font-size: 92px; font-weight: 700; letter-spacing: -2px; line-height: 1; }
+  p { margin: 0; font-size: 32px; line-height: 1.35; color: rgba(255, 255, 255, 0.82); white-space: nowrap; }
+  .platforms { margin-top: 34px; font-size: 26px; color: rgba(255, 255, 255, 0.55); letter-spacing: 0.5px; }
+</style>
+</head>
+<body>
+  <img src="../src-tauri/icons/app-icon.svg" alt="" />
+  <div>
+    <h1>Huey Remote</h1>
+    <p>Switch your Hue Play HDMI Sync Box<br />to your PC, and turn the TV on and off with it.</p>
+    <div class="platforms">Windows · macOS · Linux</div>
+  </div>
+</body>
+</html>

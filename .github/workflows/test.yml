@@ -1,0 +1,41 @@
+name: Test
+
+# The unit tests, on every push to main and every pull request:
+# - the wake/sleep decisions for every combination of settings and TV state
+#   (src-tauri/src/automation.rs),
+# - reading the Sync Box's replies (src-tauri/tests/fixtures),
+# - the text catalogue agreeing with the code (src-tauri/src/i18n.rs).
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'install.*']
+  pull_request:
+    paths-ignore: ['**.md', 'install.*']
+  workflow_dispatch:
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the Linux libraries
+        run: |
+          sudo apt-get update -q
+          # tauri links against these even for the unit tests.
+          sudo apt-get install -yq libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libssl-dev libxdo-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Test
+        working-directory: src-tauri
+        run: cargo test --lib
