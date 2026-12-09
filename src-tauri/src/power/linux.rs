@@ -26,7 +26,7 @@ fn run(handler: Handler) -> zbus::Result<()> {
     )?;
     let inhibit = || -> Option<OwnedFd> {
         proxy
-            .call("Inhibit", &("sleep:shutdown", "Huey Remote", "Turning the TV off", "delay"))
+            .call("Inhibit", &("sleep:shutdown", "Huey Remote", "Powering off the TV", "delay"))
             .map_err(|e| crate::settings::log(format!("power: inhibit failed: {e}")))
             .ok()
     };

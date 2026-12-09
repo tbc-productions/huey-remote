@@ -12,7 +12,7 @@ use serde_json::{json, Map, Value};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Sleep {
-    /// Not paired, or "Turn TV off" is off.
+    /// Not paired, or "Power off TV" is off.
     Nothing,
     TvOff,
     /// Another input is on screen (named): leave the TV on.
@@ -21,7 +21,7 @@ pub enum Sleep {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Wake {
-    /// Not paired, or neither "Switch to this PC" nor "Turn TV on" is on.
+    /// Not paired, or neither "Switch to this PC" nor "Power on TV" is on.
     Nothing,
     /// The body for `PUT /execution`.
     Send(Value),
@@ -45,8 +45,9 @@ pub fn sleep(s: &Settings, status: Option<&BoxStatus>) -> Sleep {
 }
 
 /// Whether the box's state is worth asking for before deciding at wake.
+/// Powering on the TV needs it too: waking from powersave takes a different command.
 pub fn wake_needs_status(s: &Settings) -> bool {
-    wake(s, None) != Wake::Nothing && s.respect_other_inputs
+    wake(s, None) != Wake::Nothing && (s.respect_other_inputs || s.tv_on_at_power_on)
 }
 
 pub fn wake(s: &Settings, status: Option<&BoxStatus>) -> Wake {
@@ -58,7 +59,12 @@ pub fn wake(s: &Settings, status: Option<&BoxStatus>) -> Wake {
     }
     let mut fields = Map::new();
     if s.tv_on_at_power_on {
-        fields.insert("hdmiActive".into(), json!(true));
+        match status {
+            Some(st) => fields.extend(st.power_on_fields()),
+            None => {
+                fields.insert("hdmiActive".into(), json!(true));
+            }
+        }
     }
     if s.switch_on_power_on {
         fields.insert("hdmiSource".into(), json!(s.pc_input));
@@ -146,7 +152,11 @@ mod tests {
                 } else {
                     let mut f = Map::new();
                     if s.tv_on_at_power_on {
-                        f.insert("hdmiActive".into(), json!(true));
+                        if screen == "tv off" {
+                            f.insert("mode".into(), json!("passthrough"));
+                        } else {
+                            f.insert("hdmiActive".into(), json!(true));
+                        }
                     }
                     if s.switch_on_power_on {
                         f.insert("hdmiSource".into(), json!(PC));
@@ -175,7 +185,8 @@ mod tests {
         assert!(!sleep_needs_status(&settings(true, true, false, true)));
         assert!(wake_needs_status(&settings(true, false, false, true)));
         assert!(wake_needs_status(&settings(false, true, false, true)));
-        assert!(!wake_needs_status(&settings(true, true, true, false)));
+        assert!(!wake_needs_status(&settings(true, false, true, false)));
+        assert!(wake_needs_status(&settings(false, true, false, false)));
         assert!(!wake_needs_status(&settings(false, false, true, true)));
     }
 }

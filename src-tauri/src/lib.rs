@@ -4,6 +4,7 @@ mod i18n;
 mod power;
 mod settings;
 mod syncbox;
+mod tv;
 mod updater;
 mod video;
 
@@ -78,6 +79,7 @@ struct SettingsView {
     host: Option<String>,
     device_name: Option<String>,
     pc_input: String,
+    pc_input_chosen: bool,
     switch_on_power_on: bool,
     tv_on_at_power_on: bool,
     tv_off_at_power_off: bool,
@@ -92,6 +94,17 @@ struct SettingsView {
     autostart: bool,
     input_names: BTreeMap<String, String>,
     platform: &'static str,
+    /// The TV controlled over the network; its key stays on this side.
+    tv: Option<TvView>,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct TvView {
+    brand: tv::Brand,
+    name: String,
+    model: String,
+    host: String,
 }
 
 fn view(app: &AppHandle, s: &Settings) -> SettingsView {
@@ -100,6 +113,7 @@ fn view(app: &AppHandle, s: &Settings) -> SettingsView {
         host: s.host.clone(),
         device_name: s.device_name.clone(),
         pc_input: s.pc_input.clone(),
+        pc_input_chosen: s.pc_input_chosen,
         switch_on_power_on: s.switch_on_power_on,
         tv_on_at_power_on: s.tv_on_at_power_on,
         tv_off_at_power_off: s.tv_off_at_power_off,
@@ -114,6 +128,12 @@ fn view(app: &AppHandle, s: &Settings) -> SettingsView {
         autostart: app.autolaunch().is_enabled().unwrap_or(false),
         input_names: s.input_names.clone(),
         platform: std::env::consts::OS,
+        tv: s.tv.as_ref().map(|t| TvView {
+            brand: t.brand,
+            name: t.name.clone(),
+            model: t.model.clone(),
+            host: t.host.clone(),
+        }),
     }
 }
 
@@ -121,6 +141,7 @@ fn view(app: &AppHandle, s: &Settings) -> SettingsView {
 #[serde(rename_all = "camelCase")]
 struct SettingsPatch {
     pc_input: Option<String>,
+    pc_input_chosen: Option<bool>,
     switch_on_power_on: Option<bool>,
     tv_on_at_power_on: Option<bool>,
     tv_off_at_power_off: Option<bool>,
@@ -157,6 +178,9 @@ fn update_settings(app: AppHandle, patch: SettingsPatch) -> Result<SettingsView,
     update_settings_with(&app, |s| {
         if let Some(v) = patch.pc_input {
             s.pc_input = v;
+        }
+        if let Some(v) = patch.pc_input_chosen {
+            s.pc_input_chosen = v;
         }
         if let Some(v) = patch.switch_on_power_on {
             s.switch_on_power_on = v;
@@ -214,6 +238,7 @@ async fn pair(app: AppHandle, host: String) -> Result<SettingsView, String> {
         s.device_name = Some(device.name.clone());
         s.device_id = Some(device.unique_id.clone()).filter(|i| !i.is_empty());
         s.input_names = names;
+        s.pc_input_chosen = false; // ask which input this PC is on
     });
     Ok(view(&app, &snapshot(&app)))
 }
@@ -234,6 +259,53 @@ fn forget(app: AppHandle) -> SettingsView {
     });
     log("forgot Sync Box");
     view(&app, &snapshot(&app))
+}
+
+#[tauri::command]
+async fn discover_tvs() -> Result<Vec<tv::FoundTv>, String> {
+    tv::discover(Duration::from_secs(3)).await
+}
+
+/// `key`: Sony's pre-shared key. LG and Samsung show a prompt on the TV instead.
+#[tauri::command]
+async fn connect_tv(app: AppHandle, found: tv::FoundTv, key: Option<String>) -> Result<SettingsView, String> {
+    let cfg = tv::connect(&found, key)
+        .await
+        .inspect_err(|e| log(format!("connecting to {:?} TV at {} failed: {e}", found.brand, found.host)))?;
+    log(format!(
+        "connected to {:?} TV {} at {}{}",
+        cfg.brand,
+        cfg.model,
+        cfg.host,
+        if cfg.mac.is_some() { " (Wake-on-LAN ready)" } else { "" }
+    ));
+    update_settings_with(&app, |s| s.tv = Some(cfg));
+    Ok(view(&app, &snapshot(&app)))
+}
+
+#[tauri::command]
+fn forget_tv(app: AppHandle) -> SettingsView {
+    update_settings_with(&app, |s| s.tv = None);
+    log("forgot TV");
+    view(&app, &snapshot(&app))
+}
+
+#[tauri::command]
+async fn tv_status(app: AppHandle) -> Option<tv::TvPower> {
+    let tv = snapshot(&app).tv?;
+    let power = tv::power_status(&tv).await;
+    // Connected before the MAC could be read: pick it up now, for Wake-on-LAN.
+    if tv.mac.is_none() && power == tv::TvPower::On {
+        if let Some(mac) = tv::learn_mac(&tv).await {
+            log(format!("TV MAC learnt ({mac}): Wake-on-LAN ready"));
+            update_settings_with(&app, |s| {
+                if let Some(t) = s.tv.as_mut().filter(|t| t.host == tv.host) {
+                    t.mac = Some(mac);
+                }
+            });
+        }
+    }
+    Some(power)
 }
 
 /// Every user-facing string for the window, in the system language.
@@ -328,8 +400,8 @@ async fn perform(app: &AppHandle, action: Action) -> Result<(), String> {
     };
     let (label, result) = match action {
         Action::Input(i) => (format!("switch to {i}"), c.switch_input(&i).await),
-        Action::On => ("power on".into(), c.power_on().await),
-        Action::Off => ("power off".into(), c.power_off().await),
+        Action::On => ("power on".into(), power_both(&c, snapshot(app).tv.as_ref(), true).await),
+        Action::Off => ("power off".into(), power_both(&c, snapshot(app).tv.as_ref(), false).await),
         Action::Mode(m) => (format!("mode {m}"), c.execute(json!({ "mode": m })).await),
         Action::Brightness(b) => (format!("brightness {b}"), c.execute(json!({ "brightness": b })).await),
     };
@@ -342,6 +414,32 @@ async fn perform(app: &AppHandle, action: Action) -> Result<(), String> {
     }
     let _ = app.emit("box-changed", ());
     result
+}
+
+/// The box, and the TV too when one is connected, at the same time. The box goes
+/// first in the error: without it the TV has no picture anyway.
+async fn power_both(c: &SyncBox, tv: Option<&tv::TvConfig>, on: bool) -> Result<(), String> {
+    let the_box = async {
+        if on {
+            c.power_on().await
+        } else {
+            c.power_off().await
+        }
+    };
+    let the_tv = async {
+        match tv {
+            Some(tv) if on => Some(tv::power_on(tv).await),
+            Some(tv) => Some(tv::power_off(tv).await),
+            None => None,
+        }
+    };
+    let (b, t) = futures::join!(the_box, the_tv);
+    match &t {
+        Some(Ok(())) => log(format!("ok: TV power {}", if on { "on" } else { "off" })),
+        Some(Err(e)) => log(format!("failed: TV power {}: {e}", if on { "on" } else { "off" })),
+        None => {}
+    }
+    b.and(t.unwrap_or(Ok(())))
 }
 
 fn spawn_action(app: &AppHandle, action: Action) {
@@ -391,7 +489,18 @@ async fn power_on_sequence(app: AppHandle, reason: &'static str) {
                         log(format!("skipped: {reason} sequence, {other} is on screen"));
                         return;
                     }
-                    Ok(automation::Wake::Send(fields)) => c.execute(fields).await,
+                    Ok(automation::Wake::Send(fields)) => {
+                        let r = c.execute(fields).await;
+                        if r.is_ok() && s.tv_on_at_power_on {
+                            if let Some(tv) = &s.tv {
+                                match tv::power_on(tv).await {
+                                    Ok(()) => log(format!("ok: TV power on ({reason})")),
+                                    Err(e) => log(format!("failed: TV power on ({reason}): {e}")),
+                                }
+                            }
+                        }
+                        r
+                    }
                     Ok(automation::Wake::Nothing) => return,
                     Err(e) => Err(e),
                 }
@@ -453,7 +562,7 @@ fn on_power(app: &AppHandle, ev: PowerEvent) {
                         None
                     };
                     match automation::sleep(&s, status.as_ref()) {
-                        automation::Sleep::TvOff => c.power_off().await.map(|()| None),
+                        automation::Sleep::TvOff => power_both(&c, s.tv.as_ref(), false).await.map(|()| None),
                         automation::Sleep::Skip(other) => Ok(Some(other)),
                         automation::Sleep::Nothing => Ok(None),
                     }
@@ -611,8 +720,13 @@ fn build_menu(app: &AppHandle, s: &Settings) -> tauri::Result<Menu<Wry>> {
         };
         inputs.append(&MenuItem::with_id(app, format!("in:{i}"), label, true, None::<&str>)?)?;
     }
-    let on = MenuItem::with_id(app, "tv_on", t("tray.tvOn"), paired, None::<&str>)?;
-    let off = MenuItem::with_id(app, "tv_off", t("tray.tvOff"), paired, None::<&str>)?;
+    let (on_label, off_label) = if s.tv.is_some() {
+        (t("power.tvOn"), t("power.tvOff"))
+    } else {
+        (t("power.boxOn"), t("power.boxOff"))
+    };
+    let on = MenuItem::with_id(app, "tv_on", on_label, paired, None::<&str>)?;
+    let off = MenuItem::with_id(app, "tv_off", off_label, paired, None::<&str>)?;
     let fix = MenuItem::with_id(app, "fix_video", t("tray.reconnect"), paired, None::<&str>)?;
     let open = MenuItem::with_id(app, "open", t("tray.open"), true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", t("tray.quit"), true, None::<&str>)?;
@@ -834,6 +948,10 @@ pub fn run() {
             pair,
             cancel_pair,
             forget,
+            discover_tvs,
+            connect_tv,
+            forget_tv,
+            tv_status,
             status,
             switch_input,
             switch_to_pc,

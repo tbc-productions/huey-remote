@@ -10,6 +10,10 @@ pub struct Settings {
     pub device_name: Option<String>,
     pub device_id: Option<String>,
     pub pc_input: String,
+    /// The user has said which input this PC is on (asked right after pairing).
+    /// Settings saved before this was asked count as chosen.
+    #[serde(default = "chosen")]
+    pub pc_input_chosen: bool,
     pub switch_on_power_on: bool,
     pub tv_on_at_power_on: bool,
     pub tv_off_at_power_off: bool,
@@ -20,6 +24,8 @@ pub struct Settings {
     /// Reset this PC's video output when the box gets no picture from it (Windows).
     pub fix_lost_video: bool,
     pub input_names: BTreeMap<String, String>,
+    /// The TV, when controlled over the network as well as through the box.
+    pub tv: Option<crate::tv::TvConfig>,
 }
 
 impl Default for Settings {
@@ -30,6 +36,7 @@ impl Default for Settings {
             device_name: None,
             device_id: None,
             pc_input: "input1".into(),
+            pc_input_chosen: true,
             switch_on_power_on: true,
             tv_on_at_power_on: true,
             tv_off_at_power_off: true,
@@ -37,8 +44,13 @@ impl Default for Settings {
             auto_update: true,
             fix_lost_video: true,
             input_names: BTreeMap::new(),
+            tv: None,
         }
     }
+}
+
+fn chosen() -> bool {
+    true
 }
 
 impl Settings {
@@ -107,5 +119,18 @@ pub fn log(msg: impl AsRef<str>) {
             .map(|d| d.as_secs())
             .unwrap_or(0);
         let _ = writeln!(f, "[{secs}] {}", msg.as_ref());
+    }
+}
+
+#[cfg(test)]
+mod pc_input_tests {
+    use super::Settings;
+
+    #[test]
+    fn settings_saved_before_the_question_count_as_chosen() {
+        let old: Settings = serde_json::from_str(r#"{"host":"192.0.2.10","token":"t","pcInput":"input3"}"#).unwrap();
+        assert!(old.pc_input_chosen);
+        let asked: Settings = serde_json::from_str(r#"{"pcInput":"input1","pcInputChosen":false}"#).unwrap();
+        assert!(!asked.pc_input_chosen);
     }
 }

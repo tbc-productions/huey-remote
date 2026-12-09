@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- macOS Local Network privacy: without these, finding and talking to the
+	     Sync Box on the LAN is blocked, even after the user clicks Allow. -->
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Huey Remote finds and controls your Hue Sync Box on your local network.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_huesync._tcp</string>
+	</array>
+</dict>
+</plist>
