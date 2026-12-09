@@ -83,6 +83,19 @@ impl BoxStatus {
     pub fn other_input_on_screen(&self, pc: &str) -> bool {
         self.hdmi_active && self.mode != "powersave" && self.hdmi_source != pc && self.has_video
     }
+
+    /// The `PUT /execution` fields that wake the box, and with HDMI-CEC the TV.
+    /// `hdmiActive: true` alone doesn't bring the box out of powersave: leaving
+    /// powersave takes a mode change.
+    pub fn power_on_fields(&self) -> serde_json::Map<String, Value> {
+        let mut f = serde_json::Map::new();
+        if self.mode == "powersave" {
+            f.insert("mode".into(), json!("passthrough"));
+        } else {
+            f.insert("hdmiActive".into(), json!(true));
+        }
+        f
+    }
 }
 
 pub struct SyncBox {
@@ -224,7 +237,8 @@ impl SyncBox {
 
     /// Wakes the box from powersave; with HDMI-CEC the TV powers on too.
     pub async fn power_on(&self) -> Result<(), String> {
-        self.execute(json!({ "hdmiActive": true })).await
+        let fields = self.status().await?.power_on_fields();
+        self.execute(Value::Object(fields)).await
     }
 
     /// Puts the box in powersave; with HDMI-CEC the TV goes to standby too.
