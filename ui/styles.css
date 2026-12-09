@@ -658,6 +658,36 @@ select.field option { background: var(--window); color: var(--text); }
 .pair.success .box-led { background: #6ccb5f; animation: none; box-shadow: 0 0 6px #6ccb5f; }
 .pair.success .box-button { animation: none; }
 
+/* ---------------------------------------------------------------- pick pc input */
+
+.pick-pc { display: flex; flex-direction: column; gap: 8px; }
+.pick-pc h2 { font-size: 14px; font-weight: 600; }
+.pick-pc .inputs { margin-top: 4px; }
+
+/* ---------------------------------------------------------------- tv */
+
+.tv-intro { margin: 4px 0 12px; }
+.setting .tv-icon { width: 20px; height: 20px; flex: none; color: var(--text-muted); }
+.setting-text.grow { flex: 1; }
+.chip.muted { margin-left: 8px; background: var(--control); color: var(--text-muted); border: 1px solid var(--control-stroke); }
+.found .chip.muted { margin-left: 0; }
+.tv-state::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--text-faint);
+  vertical-align: 0;
+}
+.tv-state.on::before { background: #6ccb5f; }
+.tv-state.standby::before { background: #f0b232; }
+.tv-power { margin-top: 12px; }
+.tv-connect { display: flex; flex-direction: column; gap: 10px; }
+.tv-connect h2 { font-size: 14px; font-weight: 600; }
+.tv-connect > .btn { align-self: flex-start; }
+
 /* ---------------------------------------------------------------- toast */
 
 .toast {

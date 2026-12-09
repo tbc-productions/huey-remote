@@ -16,6 +16,10 @@ let scanning = false;
 let pairing = false;
 let pollTimer = null;
 let misses = 0;
+let tvState = null; // "on" | "standby" | "unreachable" | null (checking)
+let tvScanning = false;
+let tvFound = null; // last search result
+let tvConnecting = null; // the FoundTv being connected
 
 // ------------------------------------------------------------------ helpers
 
@@ -60,8 +64,18 @@ function render() {
   if (!settings) return;
   document.documentElement.classList.toggle("fx", !!settings.effects);
   const paired = settings.paired;
-  $("#setup").hidden = paired;
-  $("#home").hidden = !paired;
+  // Right after pairing: ask which input this PC is on before anything else.
+  const picking = paired && !settings.pcInputChosen;
+  $("#setup").hidden = paired && !picking;
+  $("#home").hidden = !paired || picking;
+  $("#pick-pc-panel").hidden = !picking;
+  if (picking) {
+    stopPoll();
+    $("#discover-panel").hidden = true;
+    renderPick();
+    return;
+  }
+  if (!pairing) $("#discover-panel").hidden = false;
   if (paired) {
     renderHome();
     schedulePoll(true);
@@ -79,6 +93,7 @@ function selectTab(tab, focus = false) {
     $("#" + t.dataset.panel).hidden = !on;
   });
   if (focus) tab.focus();
+  if (tab.id === "tab-tv") onTvTabShown();
 }
 
 // ------------------------------------------------------------------ setup
@@ -196,6 +211,39 @@ async function startPair(host, name) {
   }
 }
 
+// ------------------------------------------------------------------ pick the PC input
+
+async function renderPick() {
+  const draw = () => {
+    $("#pick-inputs").innerHTML = INPUTS.map((id) => {
+      const info = status?.inputs?.find((i) => i.id === id);
+      const connected = info && info.status && info.status !== "unplugged";
+      const onScreen = status && status.hdmiActive && status.mode !== "powersave" && status.hdmiSource === id;
+      return `
+        <button class="input" data-input="${id}" type="button">
+          <span class="top">${icon("hdmi")}${inputLabel(id)}${onScreen ? `<span class="chip">${esc(t("pickPc.onScreen"))}</span>` : ""}</span>
+          <span class="name">${esc(inputName(id) || t("inputs.unnamed"))}</span>
+          <span class="state ${connected ? "on" : ""}">${info ? esc(connected ? t("inputs.connected") : t("inputs.notConnected")) : "&nbsp;"}</span>
+        </button>`;
+    }).join("");
+  };
+  draw();
+  try {
+    status = await invoke("status");
+    online = true;
+  } catch {}
+  draw();
+}
+
+async function choosePcInput(id) {
+  try {
+    settings = await invoke("update_settings", { patch: { pcInput: id, pcInputChosen: true } });
+  } catch (e) {
+    toast(e, true);
+  }
+  render();
+}
+
 // ------------------------------------------------------------------ home
 
 function renderHome() {
@@ -256,6 +304,12 @@ function renderHome() {
   );
   $("#version").textContent = t("settings.version", { version: settings.version });
 
+  // power: the TV when one is connected, otherwise only the box
+  const hasTv = !!settings.tv;
+  $$(".power-on-label").forEach((el) => (el.textContent = hasTv ? t("power.tvOn") : t("power.boxOn")));
+  $$(".power-off-label").forEach((el) => (el.textContent = hasTv ? t("power.tvOff") : t("power.boxOff")));
+  renderTv();
+
   // light sync
   const mode = status?.hdmiActive && status?.mode !== "powersave" ? status.mode : null;
   $$("#modes button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.mode === mode)));
@@ -305,10 +359,141 @@ async function updateSetting(patch) {
   renderHome();
 }
 
+// ------------------------------------------------------------------ tv
+
+function brandName(b) {
+  return { sony: "Sony", lg: "LG", samsung: "Samsung", roku: "Roku" }[b] || b;
+}
+
+function renderTv() {
+  const tv = settings?.tv;
+  $("#tv-connected").hidden = !tv;
+  $("#tv-setup").hidden = !!tv;
+  if (!tv) return;
+  $("#tv-name").textContent = tv.name;
+  $("#tv-meta").textContent = [brandName(tv.brand), tv.model, tv.host].filter(Boolean).join(" · ");
+  $("#tv-untested-chip").hidden = tv.tested;
+  const el = $("#tv-state");
+  el.className = "tv-state" + (tvState ? " " + tvState : "");
+  el.textContent =
+    tvState === "on" ? t("tv.stateOn") : tvState === "standby" ? t("tv.stateStandby") : tvState === "unreachable" ? t("tv.stateUnreachable") : t("tv.checking");
+}
+
+function onTvTabShown() {
+  if (settings?.tv) refreshTvState();
+  else if (!tvScanning && !tvConnecting && tvFound === null) scanTvs();
+}
+
+async function refreshTvState() {
+  if (!settings?.tv) return;
+  try {
+    tvState = await invoke("tv_status");
+  } catch {
+    tvState = "unreachable";
+  }
+  renderTv();
+}
+
+async function scanTvs() {
+  tvScanning = true;
+  $("#tv-rescan").disabled = true;
+  const state = $("#tv-scan-state");
+  state.innerHTML = `<span class="ring"></span><span>${esc(t("tv.searching"))}</span>`;
+  state.hidden = false;
+  $("#tv-found").innerHTML = "";
+  try {
+    tvFound = await invoke("discover_tvs");
+  } catch (e) {
+    tvFound = [];
+    toast(e, true);
+  } finally {
+    tvScanning = false;
+    $("#tv-rescan").disabled = false;
+  }
+  renderTvFound();
+}
+
+function renderTvFound() {
+  const state = $("#tv-scan-state");
+  const list = $("#tv-found");
+  if (!tvFound?.length) {
+    state.innerHTML = `<span>${esc(t("tv.noneFound"))}</span>`;
+    list.innerHTML = "";
+    return;
+  }
+  state.hidden = true;
+  list.innerHTML = tvFound
+    .map(
+      (f, i) => `
+      <li>
+        ${icon("tv")}
+        <span class="meta">
+          <strong>${esc(f.name)}</strong>
+          <span>${esc([brandName(f.brand), f.model, f.host].filter(Boolean).join(" · "))}</span>
+        </span>
+        ${f.tested ? "" : `<span class="chip muted" title="${esc(t("tv.untestedHint"))}">${esc(t("tv.untested"))}</span>`}
+        <button class="btn accent small" data-i="${i}" type="button">${esc(t("tv.connect"))}</button>
+      </li>`
+    )
+    .join("");
+  list.querySelectorAll("button").forEach((btn) => btn.addEventListener("click", () => startTvConnect(tvFound[Number(btn.dataset.i)])));
+}
+
+function startTvConnect(found) {
+  tvConnecting = found;
+  $("#tv-discover").hidden = true;
+  $("#tv-connect").hidden = false;
+  $("#tv-wait").hidden = true;
+  if (found.brand === "sony") {
+    $("#tv-connect-title").textContent = t("tv.sonyTitle");
+    $("#tv-connect-text").textContent = t("tv.sonyText");
+    $("#tv-key-form").hidden = false;
+    $("#tv-key").value = "";
+    $("#tv-key").focus();
+  } else {
+    $("#tv-key-form").hidden = true;
+    $("#tv-connect-title").textContent = found.brand === "roku" ? found.name : t("tv.promptTitle");
+    $("#tv-connect-text").textContent = found.brand === "roku" ? t("tv.rokuText") : t("tv.promptText", { name: found.name });
+    finishTvConnect(null);
+  }
+}
+
+async function finishTvConnect(key) {
+  const found = tvConnecting;
+  if (!found) return;
+  $("#tv-wait").hidden = false;
+  $("#tv-key-form").querySelectorAll("input, button").forEach((el) => (el.disabled = true));
+  try {
+    const result = await invoke("connect_tv", { found, key });
+    if (tvConnecting !== found) return; // cancelled meanwhile
+    settings = result;
+    tvState = null;
+    toast(t("tv.connected", { name: found.name }));
+    endTvConnect();
+    renderHome();
+    refreshTvState();
+  } catch (e) {
+    if (tvConnecting === found) toast(e, true);
+  } finally {
+    $("#tv-wait").hidden = true;
+    $("#tv-key-form").querySelectorAll("input, button").forEach((el) => (el.disabled = false));
+  }
+}
+
+function endTvConnect() {
+  tvConnecting = null;
+  $("#tv-connect").hidden = true;
+  $("#tv-discover").hidden = false;
+}
+
 // ------------------------------------------------------------------ wiring
 
 function wire() {
   $("#rescan").addEventListener("click", scan);
+  $("#pick-inputs").addEventListener("click", (e) => {
+    const tile = e.target.closest("[data-input]");
+    if (tile) choosePcInput(tile.dataset.input);
+  });
   $("#manual").addEventListener("submit", onManualSubmit);
   $("#pair-cancel").addEventListener("click", () => invoke("cancel_pair"));
 
@@ -349,13 +534,30 @@ function wire() {
     act(invoke("switch_input", { input }));
   });
 
-  $("#tv-on").addEventListener("click", () => {
-    toast(t("tv.turningOn"));
-    act(invoke("set_power", { on: true }));
+  const power = (on) => {
+    const hasTv = !!settings?.tv;
+    toast(on ? (hasTv ? t("power.tvTurningOn") : t("power.boxTurningOn")) : hasTv ? t("power.tvTurningOff") : t("power.boxTurningOff"));
+    act(invoke("set_power", { on }).finally(() => setTimeout(refreshTvState, 4000)));
+  };
+  $("#power-on").addEventListener("click", () => power(true));
+  $("#power-off").addEventListener("click", () => power(false));
+  $("#tv-power-on").addEventListener("click", () => power(true));
+  $("#tv-power-off").addEventListener("click", () => power(false));
+
+  $("#tv-rescan").addEventListener("click", scanTvs);
+  $("#tv-connect-cancel").addEventListener("click", endTvConnect);
+  $("#tv-key-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const key = $("#tv-key").value.trim();
+    if (!key) return $("#tv-key").focus();
+    finishTvConnect(key);
   });
-  $("#tv-off").addEventListener("click", () => {
-    toast(t("tv.turningOff"));
-    act(invoke("set_power", { on: false }));
+  $("#tv-forget").addEventListener("click", async () => {
+    settings = await invoke("forget_tv");
+    tvState = null;
+    tvFound = null;
+    renderHome();
+    scanTvs();
   });
 
   $("#modes").addEventListener("click", (e) => {
